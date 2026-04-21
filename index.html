@@ -11,15 +11,15 @@
         .container { padding: 20px; max-width: 800px; margin: auto; }
         .grid { display: grid; grid-template-columns: 1fr; gap: 25px; }
         
-        /* Estilo de Tarjetas */
         .card { 
             background: white; border-radius: 24px; overflow: hidden; 
             box-shadow: 0 10px 30px rgba(0,0,0,0.08); transition: 0.3s;
         }
-        .card img { width: 100%; height: 280px; object-fit: cover; }
+        .card img { width: 100%; height: 280px; object-fit: cover; background-color: #eee; }
         .card-info { padding: 20px; }
-        .title { font-size: 1.5rem; font-weight: 600; color: #2d3436; margin: 0; }
-        .desc { color: #636e72; font-size: 1rem; margin: 10px 0; }
+        .category { font-size: 0.75rem; color: #ff5a5f; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+        .title { font-size: 1.5rem; font-weight: 600; color: #2d3436; margin: 5px 0; }
+        .desc { color: #636e72; font-size: 0.95rem; margin: 10px 0; line-height: 1.4; }
         .footer { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; }
         .price { font-size: 1.4rem; font-weight: 600; color: #00b894; }
         .btn { 
@@ -27,27 +27,23 @@
             padding: 12px 25px; border-radius: 50px; font-weight: 600; cursor: pointer;
         }
 
-        /* Barra de Carrito Flotante */
         #checkout-bar {
             display: none; position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
             width: 90%; max-width: 500px; background: #2d3436; color: white;
             padding: 15px 25px; border-radius: 20px; justify-content: space-between;
             align-items: center; box-shadow: 0 10px 25px rgba(0,0,0,0.2); z-index: 1000;
         }
-        .btn-confirm { 
-            background: #00b894; color: white; border: none; 
-            padding: 10px 20px; border-radius: 12px; font-weight: 600; cursor: pointer; 
-        }
+        .btn-confirm { background: #00b894; color: white; border: none; padding: 10px 20px; border-radius: 12px; font-weight: 600; cursor: pointer; }
     </style>
 </head>
 <body>
     <div class="header"><h1>☕ Mi Cafetería</h1></div>
     <div class="container">
-        <div id="menu" class="grid">Cargando menú...</div>
+        <div id="menu" class="grid">Cargando delicias...</div>
     </div>
 
     <div id="checkout-bar">
-        <div id="cart-info">
+        <div>
             <div id="cart-total" style="font-size: 1.2rem; font-weight: 600;">$0.00</div>
             <div id="cart-count" style="font-size: 0.8rem; opacity: 0.8;">0 productos</div>
         </div>
@@ -55,29 +51,37 @@
     </div>
 
     <script>
-        // Tu nuevo link actualizado
         const API_URL = 'https://script.google.com/macros/s/AKfycbwaFSJ-yea_5Fo4OVXgOoNcBsyR5pJRk4cubc7xdos8S2aC4aeulV05_V8kzKrZetPk/exec';
         let cart = [];
 
-        // Función para obtener el menú (GET)
         async function fetchMenu() {
             try {
                 const response = await fetch(API_URL);
                 const data = await response.json();
+                console.log("Datos recibidos:", data); // Para debug en consola
                 renderMenu(data);
             } catch (e) {
                 document.getElementById('menu').innerHTML = "Error al conectar con la base de datos.";
-                console.error(e);
+                console.error("Error Fetch:", e);
             }
         }
 
-        // Renderizar productos en pantalla
         function renderMenu(items) {
             const container = document.getElementById('menu');
-            container.innerHTML = items.map(item => `
+            
+            // Filtramos solo los activos según tu JSON
+            const activos = items.filter(i => i.Estatus === "Activo");
+
+            if (activos.length === 0) {
+                container.innerHTML = "No hay productos disponibles por ahora.";
+                return;
+            }
+
+            container.innerHTML = activos.map(item => `
                 <div class="card">
-                    <img src="${item.URL_Foto}" alt="${item.Nombre}">
+                    <img src="${item.URL_Foto}" alt="${item.Nombre}" onerror="this.src='https://via.placeholder.com/400x300?text=Café'">
                     <div class="card-info">
+                        <span class="category">${item.Categoría || 'General'}</span>
                         <h2 class="title">${item.Nombre}</h2>
                         <p class="desc">${item.Descripción}</p>
                         <div class="footer">
@@ -89,13 +93,11 @@
             `).join('');
         }
 
-        // Agregar al carrito
         function addToCart(name, price) {
             cart.push({ name, price });
             updateUI();
         }
 
-        // Actualizar la barra inferior
         function updateUI() {
             const bar = document.getElementById('checkout-bar');
             if (cart.length > 0) {
@@ -105,3 +107,42 @@
                 document.getElementById('cart-count').innerText = `${cart.length} productos seleccionados`;
             } else {
                 bar.style.display = 'none';
+            }
+        }
+
+        async function placeOrder() {
+            const nombre = prompt("¿A nombre de quién el pedido?");
+            if (!nombre) return;
+
+            const btn = document.querySelector('.btn-confirm');
+            btn.innerText = "Enviando...";
+            btn.disabled = true;
+
+            const datos = {
+                cliente: nombre,
+                pedido: cart.map(i => i.name).join(', '),
+                total: cart.reduce((sum, i) => sum + i.price, 0)
+            };
+
+            try {
+                await fetch(API_URL, {
+                    method: 'POST',
+                    mode: 'no-cors', 
+                    body: JSON.stringify(datos)
+                });
+
+                alert("¡Pedido enviado con éxito! Enseguida lo preparamos.");
+                cart = [];
+                updateUI();
+            } catch (error) {
+                alert("Hubo un error al enviar tu pedido.");
+            } finally {
+                btn.innerText = "Confirmar Pedido";
+                btn.disabled = false;
+            }
+        }
+
+        fetchMenu();
+    </script>
+</body>
+</html>
