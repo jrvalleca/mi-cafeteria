@@ -6,11 +6,12 @@
     <title>Menú Cafetería</title>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
     <style>
-        body { font-family: 'Poppins', sans-serif; background-color: #f8f9fa; margin: 0; padding: 0; }
+        body { font-family: 'Poppins', sans-serif; background-color: #f8f9fa; margin: 0; padding: 0; padding-bottom: 120px; }
         .header { background: white; padding: 25px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
         .container { padding: 20px; max-width: 800px; margin: auto; }
         .grid { display: grid; grid-template-columns: 1fr; gap: 25px; }
         
+        /* Estilo de Tarjetas */
         .card { 
             background: white; border-radius: 24px; overflow: hidden; 
             box-shadow: 0 10px 30px rgba(0,0,0,0.08); transition: 0.3s;
@@ -25,18 +26,40 @@
             background: #ff5a5f; color: white; border: none; 
             padding: 12px 25px; border-radius: 50px; font-weight: 600; cursor: pointer;
         }
+
+        /* Barra de Carrito Flotante */
+        #checkout-bar {
+            display: none; position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            width: 90%; max-width: 500px; background: #2d3436; color: white;
+            padding: 15px 25px; border-radius: 20px; justify-content: space-between;
+            align-items: center; box-shadow: 0 10px 25px rgba(0,0,0,0.2); z-index: 1000;
+        }
+        .btn-confirm { 
+            background: #00b894; color: white; border: none; 
+            padding: 10px 20px; border-radius: 12px; font-weight: 600; cursor: pointer; 
+        }
     </style>
 </head>
 <body>
     <div class="header"><h1>☕ Mi Cafetería</h1></div>
     <div class="container">
-        <div id="menu" class="grid">Cargando delicias...</div>
+        <div id="menu" class="grid">Cargando menú...</div>
+    </div>
+
+    <div id="checkout-bar">
+        <div id="cart-info">
+            <div id="cart-total" style="font-size: 1.2rem; font-weight: 600;">$0.00</div>
+            <div id="cart-count" style="font-size: 0.8rem; opacity: 0.8;">0 productos</div>
+        </div>
+        <button class="btn-confirm" onclick="placeOrder()">Confirmar Pedido</button>
     </div>
 
     <script>
-        // PEGA AQUÍ TU URL DE APPS SCRIPT (LA QUE TERMINA EN /exec)
-        const API_URL = 'https://script.google.com/macros/s/AKfycbw-_F_l42EnfBQd3dAtBjeLuRX5Z2SpHmHdz3HPAK8HGspPWz6oN0uTdm41c2AkjIKO/exec';
+        // Tu nuevo link actualizado
+        const API_URL = 'https://script.google.com/macros/s/AKfycbwaFSJ-yea_5Fo4OVXgOoNcBsyR5pJRk4cubc7xdos8S2aC4aeulV05_V8kzKrZetPk/exec';
+        let cart = [];
 
+        // Función para obtener el menú (GET)
         async function fetchMenu() {
             try {
                 const response = await fetch(API_URL);
@@ -44,9 +67,11 @@
                 renderMenu(data);
             } catch (e) {
                 document.getElementById('menu').innerHTML = "Error al conectar con la base de datos.";
+                console.error(e);
             }
         }
 
+        // Renderizar productos en pantalla
         function renderMenu(items) {
             const container = document.getElementById('menu');
             container.innerHTML = items.map(item => `
@@ -57,14 +82,26 @@
                         <p class="desc">${item.Descripción}</p>
                         <div class="footer">
                             <span class="price">$${parseFloat(item.Precio).toFixed(2)}</span>
-                            <button class="btn">Pedir ahora</button>
+                            <button class="btn" onclick="addToCart('${item.Nombre}', ${item.Precio})">Agregar +</button>
                         </div>
                     </div>
                 </div>
             `).join('');
         }
 
-        fetchMenu();
-    </script>
-</body>
-</html>
+        // Agregar al carrito
+        function addToCart(name, price) {
+            cart.push({ name, price });
+            updateUI();
+        }
+
+        // Actualizar la barra inferior
+        function updateUI() {
+            const bar = document.getElementById('checkout-bar');
+            if (cart.length > 0) {
+                bar.style.display = 'flex';
+                const total = cart.reduce((sum, i) => sum + i.price, 0);
+                document.getElementById('cart-total').innerText = `$${total.toFixed(2)}`;
+                document.getElementById('cart-count').innerText = `${cart.length} productos seleccionados`;
+            } else {
+                bar.style.display = 'none';
